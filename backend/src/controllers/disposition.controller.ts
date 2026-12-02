@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { authenticate } from '../middlewares/auth.js';
-import { requireAdmin } from './admin-authorization.js';
+import { authorizeAdmin } from '../middlewares/authorization.js';
 import {
   createDisposition,
   listAdminDispositions,
@@ -25,9 +25,9 @@ dispositionRouter.post(
   /* #swagger.responses[404] = { description: 'Item não encontrado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[409] = { description: 'Item não está elegível', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
+  authorizeAdmin,
   async (req: Request, res: Response) => {
-    const admin = await requireAdmin(res);
-    const disposition = await createDisposition(admin.id, req.body);
+    const disposition = await createDisposition(res.locals.user.id, req.body);
     const response: ApiResponse<Disposition> = {
       success: true,
       data: disposition,
@@ -51,8 +51,8 @@ dispositionRouter.get(
   /* #swagger.responses[401] = { description: 'Não autenticado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[403] = { description: 'Acesso restrito a administradores', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
+  authorizeAdmin,
   async (req: Request, res: Response) => {
-    await requireAdmin(res);
     const result = await listAdminDispositions(req.query as Record<string, unknown>);
     const response: ApiResponse<Paginated<Disposition>> = {
       success: true,
@@ -74,8 +74,8 @@ dispositionRouter.get(
   /* #swagger.responses[403] = { description: 'Acesso restrito a administradores', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[404] = { description: 'Destinação não encontrada', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
+  authorizeAdmin,
   async (req: Request, res: Response) => {
-    await requireAdmin(res);
     const disposition = await getDispositionDetails(req.params.id);
     const response: ApiResponse<Disposition> = {
       success: true,

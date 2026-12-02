@@ -15,9 +15,8 @@ userRouter.get(
   /* #swagger.responses[401] = { description: 'Não autenticado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[500] = { description: 'Erro interno', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
-  async (_req: Request, res: Response) => {
-    const userId = res.locals.auth.userId as number;
-    const profile = await getUserProfile(userId);
+  (_req: Request, res: Response) => {
+    const profile = getUserProfile(res.locals.user);
     const response: ApiResponse<PublicUser> = {
       success: true,
       data: profile,

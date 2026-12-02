@@ -1,78 +1,13 @@
 import { Router, type Request, type Response } from 'express';
-import { validate } from 'class-validator';
-import { Building } from '../models/building.js';
+import type { Building } from '../models/building.js';
 import { UserRole } from '../models/enums.js';
 import { authenticate } from '../middlewares/auth.js';
 import { authorize } from '../middlewares/authorization.js';
-import { HttpError } from '../middlewares/http-error.js';
 import { BuildingService } from '../services/building.service.js';
 import type { ApiResponse } from '../shared/api-response.js';
 
 const buildingService = new BuildingService();
 export const buildingRouter = Router();
-
-type BuildingData = Pick<Building, 'name' | 'address' | 'pickupPoint' | 'serviceHours'>;
-
-const buildingFields: (keyof BuildingData)[] = [
-  'name',
-  'address',
-  'pickupPoint',
-  'serviceHours',
-];
-
-async function validateBuildingData(
-  body: unknown,
-  partial: boolean,
-): Promise<Partial<BuildingData>> {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new HttpError(400, 'O corpo da requisição deve ser um objeto JSON.');
-  }
-
-  const payload = body as Record<string, unknown>;
-  const keys = Object.keys(payload);
-
-  if (partial && keys.length === 0) {
-    throw new HttpError(400, 'Informe ao menos um campo para atualização.');
-  }
-
-  if (keys.some((key) => !buildingFields.includes(key as keyof BuildingData))) {
-    throw new HttpError(400, 'O corpo contém campos não permitidos.');
-  }
-
-  if (!partial && buildingFields.some((field) => !Object.hasOwn(payload, field))) {
-    throw new HttpError(400, 'Todos os campos do prédio são obrigatórios.');
-  }
-
-  const data: Partial<BuildingData> = {};
-  for (const field of buildingFields) {
-    if (!Object.hasOwn(payload, field)) continue;
-    if (typeof payload[field] !== 'string') {
-      throw new HttpError(400, 'Todos os campos informados devem ser textos válidos.');
-    }
-    data[field] = payload[field];
-  }
-
-  const building = Object.assign(new Building(), data);
-  const validationErrors = await validate(building, { skipMissingProperties: partial });
-  if (validationErrors.length > 0) {
-    throw new HttpError(400, 'Um ou mais campos possuem tamanho ou formato inválido.');
-  }
-
-  return data;
-}
-
-function parseBuildingId(rawId: string): number {
-  if (!/^\d+$/.test(rawId)) {
-    throw new HttpError(400, 'O ID do prédio deve ser um número inteiro positivo.');
-  }
-
-  const id = Number(rawId);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    throw new HttpError(400, 'O ID do prédio deve ser um número inteiro positivo.');
-  }
-
-  return id;
-}
 
 buildingRouter.get(
   '/',
@@ -110,8 +45,7 @@ buildingRouter.post(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request, res: Response): Promise<void> => {
-    const data = await validateBuildingData(req.body, false);
-    const building = await buildingService.create(data as BuildingData);
+    const building = await buildingService.create(req.body);
     const response: ApiResponse<Building> = { success: true, data: building };
     res.status(201).json(response);
   },
@@ -126,11 +60,7 @@ buildingRouter.get(
   /* #swagger.responses[400] = { description: 'ID inválido' } */
   /* #swagger.responses[404] = { description: 'Prédio não encontrado' } */
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
-    const id = parseBuildingId(req.params.id);
-    const building = await buildingService.getById(id);
-    if (!building) {
-      throw new HttpError(404, 'Não existe prédio cadastrado com esse ID.');
-    }
+    const building = await buildingService.getById(req.params.id);
 
     res.json({ success: true, data: building });
   },
@@ -153,12 +83,7 @@ buildingRouter.patch(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
-    const id = parseBuildingId(req.params.id);
-    const data = await validateBuildingData(req.body, true);
-    const building = await buildingService.update(id, data);
-    if (!building) {
-      throw new HttpError(404, 'Não existe prédio cadastrado com esse ID.');
-    }
+    const building = await buildingService.update(req.params.id, req.body);
 
     const response: ApiResponse<Building> = { success: true, data: building };
     res.json(response);
@@ -181,15 +106,7 @@ buildingRouter.delete(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
-    const id = parseBuildingId(req.params.id);
-    const result = await buildingService.delete(id);
-    if (result === 'not_found') {
-      throw new HttpError(404, 'Não existe prédio cadastrado com esse ID.');
-    }
-    if (result === 'linked') {
-      throw new HttpError(409, 'Não é possível excluir um prédio com itens ou perdas vinculados.');
-    }
-
+    await buildingService.delete(req.params.id);
     res.status(204).end();
   },
 );

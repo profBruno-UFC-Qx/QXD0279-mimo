@@ -1,7 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { authenticate } from '../middlewares/auth.js';
-import { authorize } from '../middlewares/authorization.js';
-import { requireAdmin } from './admin-authorization.js';
+import { authorize, authorizeAdmin } from '../middlewares/authorization.js';
 import {
   createHandover,
   listOwnHandovers,
@@ -9,7 +8,6 @@ import {
   getHandoverDetails,
 } from '../services/handover.service.js';
 import { UserRole } from '../models/enums.js';
-import { HttpError } from '../middlewares/http-error.js';
 import type { ApiResponse } from '../shared/api-response.js';
 import type { Paginated } from '../shared/pagination.js';
 import type { Handover } from '../models/handover.js';
@@ -29,9 +27,9 @@ handoverRouter.post(
   /* #swagger.responses[404] = { description: 'Item ou usuário não encontrado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[409] = { description: 'Item não disponível ou inelegível', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
+  authorizeAdmin,
   async (req: Request, res: Response) => {
-    const admin = await requireAdmin(res);
-    const handover = await createHandover(admin.id, req.body);
+    const handover = await createHandover(res.locals.user.id, req.body);
     const response: ApiResponse<Handover> = {
       success: true,
       data: handover,
@@ -76,8 +74,8 @@ handoverRouter.get(
   /* #swagger.responses[401] = { description: 'Não autenticado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[403] = { description: 'Acesso restrito a administradores', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
+  authorizeAdmin,
   async (req: Request, res: Response) => {
-    await requireAdmin(res);
     const result = await listAdminHandovers(req.query as Record<string, unknown>);
     const response: ApiResponse<Paginated<Handover>> = {
       success: true,
@@ -101,12 +99,7 @@ handoverRouter.get(
   authenticate,
   authorize(UserRole.USER, UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request, res: Response) => {
-    const user = res.locals.user;
-    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPERADMIN;
-    const handover = await getHandoverDetails(req.params.id, res.locals.auth.userId);
-    if (!isAdmin && handover.withdrawnUserId !== res.locals.auth.userId) {
-      throw new HttpError(403, 'Acesso negado.');
-    }
+    const handover = await getHandoverDetails(req.params.id, res.locals.user);
     const response: ApiResponse<Handover> = {
       success: true,
       data: handover,

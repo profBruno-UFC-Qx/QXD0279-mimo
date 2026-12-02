@@ -1,52 +1,13 @@
 import { Router, type Request, type Response } from 'express';
-import { validate } from 'class-validator';
-import { Category } from '../models/category.js';
+import type { Category } from '../models/category.js';
 import { UserRole } from '../models/enums.js';
 import { authenticate } from '../middlewares/auth.js';
 import { authorize } from '../middlewares/authorization.js';
-import { HttpError } from '../middlewares/http-error.js';
 import { CategoryService } from '../services/category.service.js';
 import type { ApiResponse } from '../shared/api-response.js';
 
 const categoryService = new CategoryService();
 export const categoryRouter = Router();
-
-async function validateCategoryBody(body: unknown): Promise<string> {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new HttpError(400, 'O corpo da requisição deve ser um objeto JSON com o campo name.');
-  }
-
-  const payload = body as Record<string, unknown>;
-  const keys = Object.keys(payload);
-  if (keys.length !== 1 || keys[0] !== 'name' || !Object.hasOwn(payload, 'name')) {
-    throw new HttpError(400, 'Informe somente o campo name.');
-  }
-
-  if (typeof payload.name !== 'string') {
-    throw new HttpError(400, 'O nome da categoria deve ser um texto.');
-  }
-
-  const name = payload.name.trim();
-  const validationErrors = await validate(Object.assign(new Category(), { name }));
-  if (validationErrors.length > 0) {
-    throw new HttpError(400, 'O nome da categoria deve ter entre 2 e 100 caracteres.');
-  }
-
-  return name;
-}
-
-function parseCategoryId(rawId: string): number {
-  if (!/^\d+$/.test(rawId)) {
-    throw new HttpError(400, 'O ID da categoria deve ser um número inteiro positivo.');
-  }
-
-  const id = Number(rawId);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    throw new HttpError(400, 'O ID da categoria deve ser um número inteiro positivo.');
-  }
-
-  return id;
-}
 
 categoryRouter.get(
   '/',
@@ -75,8 +36,7 @@ categoryRouter.post(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request, res: Response): Promise<void> => {
-    const name = await validateCategoryBody(req.body);
-    const category = await categoryService.create(name);
+    const category = await categoryService.create(req.body);
     const response: ApiResponse<Category> = { success: true, data: category };
     res.status(201).json(response);
   },
@@ -99,12 +59,7 @@ categoryRouter.patch(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
-    const id = parseCategoryId(req.params.id);
-    const name = await validateCategoryBody(req.body);
-    const category = await categoryService.update(id, name);
-    if (!category) {
-      throw new HttpError(404, 'Não existe categoria cadastrada com esse ID.');
-    }
+    const category = await categoryService.update(req.params.id, req.body);
 
     const response: ApiResponse<Category> = { success: true, data: category };
     res.json(response);
@@ -127,15 +82,7 @@ categoryRouter.delete(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
-    const id = parseCategoryId(req.params.id);
-    const result = await categoryService.delete(id);
-    if (result === 'not_found') {
-      throw new HttpError(404, 'Não existe categoria cadastrada com esse ID.');
-    }
-    if (result === 'linked') {
-      throw new HttpError(409, 'Não é possível excluir uma categoria com itens ou perdas vinculados.');
-    }
-
+    await categoryService.delete(req.params.id);
     res.status(204).end();
   },
 );

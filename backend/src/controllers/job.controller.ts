@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { authenticate } from '../middlewares/auth.js';
-import { requireAdmin } from './admin-authorization.js';
+import { authorizeAdmin } from '../middlewares/authorization.js';
 import { runDispositionEligibilityJob } from '../services/job.service.js';
 import type { ApiResponse } from '../shared/api-response.js';
 
@@ -15,8 +15,8 @@ jobRouter.post(
   /* #swagger.responses[401] = { description: 'Não autenticado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[403] = { description: 'Acesso restrito a administradores', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
+  authorizeAdmin,
   async (_req: Request, res: Response) => {
-    await requireAdmin(res);
     const result = await runDispositionEligibilityJob();
     const response: ApiResponse<{ updatedCount: number }> = {
       success: true,

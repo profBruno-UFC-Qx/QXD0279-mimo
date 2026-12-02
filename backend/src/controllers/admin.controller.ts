@@ -1,7 +1,5 @@
 import { Router, type Request, type Response } from 'express';
 import { authenticate } from '../middlewares/auth.js';
-import { authorize } from '../middlewares/authorization.js';
-import { UserRole } from '../models/enums.js';
 import { createAdmin, deleteAdmin, getAdminDetail, listAdmins } from '../services/admin.service.js';
 import type { PublicUser } from '../services/auth.service.js';
 import type { ApiResponse } from '../shared/api-response.js';
@@ -18,10 +16,8 @@ adminRouter.get(
   /* #swagger.responses[403] = { description: 'Acesso restrito ao superadministrador', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[500] = { description: 'Erro interno', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
-  authorize(UserRole.SUPERADMIN),
   async (_req: Request, res: Response) => {
-    const userId = res.locals.auth.userId as number;
-    const admins = await listAdmins(userId);
+    const admins = await listAdmins(res.locals.user);
     const response: ApiResponse<PublicUser[]> = {
       success: true,
       data: admins,
@@ -43,10 +39,8 @@ adminRouter.post(
   /* #swagger.responses[409] = { description: 'E-mail ja cadastrado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[500] = { description: 'Erro interno', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
-  authorize(UserRole.SUPERADMIN),
   async (req: Request, res: Response) => {
-    const userId = res.locals.auth.userId as number;
-    const admin = await createAdmin(userId, req.body);
+    const admin = await createAdmin(res.locals.user, req.body);
     const response: ApiResponse<PublicUser> = {
       success: true,
       data: admin,
@@ -68,10 +62,8 @@ adminRouter.get(
   /* #swagger.responses[404] = { description: 'Administrador nao encontrado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[500] = { description: 'Erro interno', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
-  authorize(UserRole.SUPERADMIN),
   async (req: Request, res: Response) => {
-    const userId = res.locals.auth.userId as number;
-    const admin = await getAdminDetail(userId, req.params.id);
+    const admin = await getAdminDetail(res.locals.user, req.params.id);
     const response: ApiResponse<PublicUser> = {
       success: true,
       data: admin,
@@ -94,10 +86,8 @@ adminRouter.delete(
   /* #swagger.responses[409] = { description: 'Conflito com registros relacionados', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[500] = { description: 'Erro interno', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
-  authorize(UserRole.SUPERADMIN),
   async (req: Request, res: Response) => {
-    const userId = res.locals.auth.userId as number;
-    await deleteAdmin(userId, req.params.id);
+    await deleteAdmin(res.locals.user, req.params.id);
     res.status(204).end();
   },
 );

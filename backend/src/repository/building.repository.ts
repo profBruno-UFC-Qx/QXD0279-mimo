@@ -28,8 +28,8 @@ export class BuildingRepository {
 
   async update(id: number, data: Partial<CreateBuildingData>): Promise<Building | null> {
     const repository = AppDataSource.getRepository(Building);
-    await repository.update(id, data);
-    return repository.findOneBy({ id });
+    const result = await repository.update(id, data);
+    return result.affected ? repository.findOneBy({ id }) : null;
   }
 
   async deleteIfUnlinked(id: number): Promise<DeleteBuildingResult> {
