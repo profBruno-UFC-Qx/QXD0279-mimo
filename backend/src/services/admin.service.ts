@@ -2,19 +2,10 @@ import { HttpError } from '../middlewares/http-error.js';
 import { UserRole } from '../models/enums.js';
 import type { User } from '../models/user.js';
 import { deleteAdminById, findAdminById, findAdminUsers, insertAdminUser } from '../repository/admin.repository.js';
-import { findUserById } from '../repository/user.repository.js';
 import { hashPassword } from '../shared/password.js';
-import { validateRegistrationInput, type PublicUser } from './auth.service.js';
+import { requireUserRole, validateRegistrationInput, type PublicUser } from './auth.service.js';
 
-async function requireSuperAdmin(userId: number): Promise<void> {
-  const requester = await findUserById(userId);
-  if (!requester) {
-    throw new HttpError(401, 'Usuario nao encontrado ou inativo.');
-  }
-  if (requester.role !== UserRole.SUPERADMIN) {
-    throw new HttpError(403, 'Acesso restrito ao superadministrador.');
-  }
-}
+const superAdminOnly = [UserRole.SUPERADMIN];
 
 function toPublicUser(user: User): PublicUser {
   return {
@@ -28,8 +19,8 @@ function toPublicUser(user: User): PublicUser {
   };
 }
 
-export async function listAdmins(requesterId: number): Promise<PublicUser[]> {
-  await requireSuperAdmin(requesterId);
+export async function listAdmins(requester: User): Promise<PublicUser[]> {
+  requireUserRole(requester, superAdminOnly);
   const admins = await findAdminUsers();
   return admins.map(toPublicUser);
 }
@@ -50,11 +41,11 @@ function parseAdminId(rawId: unknown): number {
 }
 
 export async function getAdminDetail(
-  requesterId: number,
+  requester: User,
   rawId: unknown,
 ): Promise<PublicUser> {
+  requireUserRole(requester, superAdminOnly);
   const adminId = parseAdminId(rawId);
-  await requireSuperAdmin(requesterId);
 
   const admin = await findAdminById(adminId);
   if (!admin) {
@@ -63,9 +54,9 @@ export async function getAdminDetail(
   return toPublicUser(admin);
 }
 
-export async function deleteAdmin(requesterId: number, rawId: unknown): Promise<void> {
+export async function deleteAdmin(requester: User, rawId: unknown): Promise<void> {
+  requireUserRole(requester, superAdminOnly);
   const adminId = parseAdminId(rawId);
-  await requireSuperAdmin(requesterId);
 
   const affected = await deleteAdminById(adminId);
   if (affected === 0) {
@@ -73,8 +64,8 @@ export async function deleteAdmin(requesterId: number, rawId: unknown): Promise<
   }
 }
 
-export async function createAdmin(requesterId: number, input: unknown): Promise<PublicUser> {
-  await requireSuperAdmin(requesterId);
+export async function createAdmin(requester: User, input: unknown): Promise<PublicUser> {
+  requireUserRole(requester, superAdminOnly);
 
   const body =
     typeof input === 'object' && input !== null && !Array.isArray(input)

@@ -1,9 +1,10 @@
 import { isEmail } from 'class-validator';
 import { HttpError } from '../middlewares/http-error.js';
+import type { UserRole } from '../models/enums.js';
 import type { User } from '../models/user.js';
-import { buildUser, findUserWithPasswordByEmail, insertUser } from '../repository/user.repository.js';
+import { buildUser, findUserById, findUserWithPasswordByEmail, insertUser } from '../repository/user.repository.js';
 import { hashPassword, verifyPassword } from '../shared/password.js';
-import { generateToken } from '../shared/token.js';
+import { generateToken, verifyToken, type TokenPayload } from '../shared/token.js';
 
 export type PublicUser = Pick<User, 'id' | 'name' | 'email' | 'phone' | 'role' | 'createdAt' | 'updatedAt'>;
 
@@ -27,9 +28,37 @@ export interface ValidatedLoginData {
 const EMAIL_MAX_LENGTH = 180;
 const PASSWORD_MAX_BYTES = 1024;
 const PHONE_REGEX = /^\+?[0-9()\s-]{8,20}$/;
+const MIN_JWT_SECRET_BYTES = 32;
 
 // Hash fictício estático válido para proteção de temporização contra enumeração de usuários
 const DUMMY_HASH = 'scrypt:00000000000000000000000000000000:0000000000000000000000000000000000000000000000000000000000000000';
+
+export async function authenticateUser(token: string): Promise<User> {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || Buffer.byteLength(secret, 'utf8') < MIN_JWT_SECRET_BYTES) {
+    throw new HttpError(500, 'Configuração interna de autenticação inválida.');
+  }
+
+  let payload: TokenPayload;
+  try {
+    payload = verifyToken(token, secret);
+  } catch {
+    throw new HttpError(401, 'Token de autenticação inválido ou expirado.');
+  }
+
+  const user = await findUserById(Number(payload.sub));
+  if (!user) throw new HttpError(401, 'Usuário não encontrado ou inativo.');
+  return user;
+}
+
+export function requireUserRole(
+  user: User | undefined,
+  roles: UserRole[],
+  forbiddenMessage = 'Acesso negado.',
+): void {
+  if (!user) throw new HttpError(401, 'Não autenticado.');
+  if (roles.length > 0 && !roles.includes(user.role)) throw new HttpError(403, forbiddenMessage);
+}
 
 export function validateRegistrationInput(input: unknown): ValidatedRegistrationData {
   const body = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};

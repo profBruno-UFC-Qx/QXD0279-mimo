@@ -1,109 +1,13 @@
 import { Router, type Request, type Response } from 'express';
-import { validate } from 'class-validator';
-import { DispositionRule } from '../models/disposition-rule.js';
-import { DispositionType, UserRole } from '../models/enums.js';
+import type { DispositionRule } from '../models/disposition-rule.js';
+import { UserRole } from '../models/enums.js';
 import { authenticate } from '../middlewares/auth.js';
 import { authorize } from '../middlewares/authorization.js';
-import { HttpError } from '../middlewares/http-error.js';
 import { DispositionRuleService } from '../services/disposition-rule.service.js';
-import type {
-  CreateDispositionRuleData,
-  UpdateDispositionRuleData,
-} from '../services/disposition-rule.service.js';
 import type { ApiResponse } from '../shared/api-response.js';
 
 const dispositionRuleService = new DispositionRuleService();
 export const dispositionRuleRouter = Router();
-
-function parseRuleId(rawId: string): number {
-  if (!/^\d+$/.test(rawId)) {
-    throw new HttpError(400, 'O ID da regra deve ser um inteiro positivo seguro.');
-  }
-  const id = Number(rawId);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    throw new HttpError(400, 'O ID da regra deve ser um inteiro positivo seguro.');
-  }
-  return id;
-}
-
-function requireObject(body: unknown): Record<string, unknown> {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new HttpError(400, 'O corpo da requisição deve ser um objeto JSON.');
-  }
-  return body as Record<string, unknown>;
-}
-
-function rejectUnknownFields(payload: Record<string, unknown>, allowed: string[]): void {
-  if (Object.keys(payload).some((field) => !allowed.includes(field))) {
-    throw new HttpError(400, 'O corpo contém campos não permitidos.');
-  }
-}
-
-function parseDays(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
-    throw new HttpError(400, 'days deve ser um inteiro positivo seguro.');
-  }
-  return value;
-}
-
-function parseDestination(value: unknown): DispositionType {
-  if (typeof value !== 'string' || !Object.values(DispositionType).includes(value as DispositionType)) {
-    throw new HttpError(400, 'destination deve ser um destino de destinação válido.');
-  }
-  return value as DispositionType;
-}
-
-async function validateRuleFields(data: Partial<DispositionRule>): Promise<void> {
-  const errors = await validate(Object.assign(new DispositionRule(), data), {
-    skipMissingProperties: true,
-  });
-  if (errors.length > 0) throw new HttpError(400, 'Um ou mais campos da regra são inválidos.');
-}
-
-async function parseCreatePayload(body: unknown): Promise<CreateDispositionRuleData> {
-  const payload = requireObject(body);
-  rejectUnknownFields(payload, ['days', 'destination']);
-  if (!Object.hasOwn(payload, 'days') || !Object.hasOwn(payload, 'destination')) {
-    throw new HttpError(400, 'Informe os campos days e destination.');
-  }
-
-  const data: CreateDispositionRuleData = {
-    days: parseDays(payload.days),
-    destination: parseDestination(payload.destination),
-  };
-  await validateRuleFields(data);
-  return data;
-}
-
-async function parseUpdatePayload(body: unknown): Promise<UpdateDispositionRuleData> {
-  const payload = requireObject(body);
-  rejectUnknownFields(payload, ['days', 'destination', 'active', 'locked']);
-  if (Object.keys(payload).length === 0) {
-    throw new HttpError(400, 'Informe ao menos um campo para atualização.');
-  }
-
-  const data: UpdateDispositionRuleData = {};
-  if (Object.hasOwn(payload, 'days')) data.days = parseDays(payload.days);
-  if (Object.hasOwn(payload, 'destination')) data.destination = parseDestination(payload.destination);
-  if (Object.hasOwn(payload, 'active')) {
-    if (typeof payload.active !== 'boolean') throw new HttpError(400, 'active deve ser um booleano.');
-    data.active = payload.active;
-  }
-  if (Object.hasOwn(payload, 'locked')) {
-    if (typeof payload.locked !== 'boolean') throw new HttpError(400, 'locked deve ser um booleano.');
-    data.locked = payload.locked;
-  }
-
-  await validateRuleFields(data);
-  return data;
-}
-
-function parseActiveFilter(value: unknown): boolean | undefined {
-  if (value === undefined) return undefined;
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  throw new HttpError(400, 'O filtro active aceita somente true ou false.');
-}
 
 dispositionRuleRouter.get(
   '/',
@@ -119,7 +23,7 @@ dispositionRuleRouter.get(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request, res: Response): Promise<void> => {
-    const rules = await dispositionRuleService.list(parseActiveFilter(req.query.active));
+    const rules = await dispositionRuleService.list(req.query.active);
     const response: ApiResponse<DispositionRule[]> = { success: true, data: rules };
     res.json(response);
   },
@@ -140,8 +44,7 @@ dispositionRuleRouter.get(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
-    const rule = await dispositionRuleService.getById(parseRuleId(req.params.id));
-    if (!rule) throw new HttpError(404, 'A regra de destinação não foi encontrada.');
+    const rule = await dispositionRuleService.getById(req.params.id);
 
     const response: ApiResponse<DispositionRule> = { success: true, data: rule };
     res.json(response);
@@ -164,7 +67,7 @@ dispositionRuleRouter.post(
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request, res: Response): Promise<void> => {
     const identity = res.locals.user;
-    const rule = await dispositionRuleService.create(await parseCreatePayload(req.body), identity.id);
+    const rule = await dispositionRuleService.create(req.body, identity.id);
     const response: ApiResponse<DispositionRule> = { success: true, data: rule };
     res.status(201).json(response);
   },
@@ -189,8 +92,8 @@ dispositionRuleRouter.patch(
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
     const identity = res.locals.user;
     const rule = await dispositionRuleService.update(
-      parseRuleId(req.params.id),
-      await parseUpdatePayload(req.body),
+      req.params.id,
+      req.body,
       identity.role,
     );
     const response: ApiResponse<DispositionRule> = { success: true, data: rule };
@@ -215,7 +118,7 @@ dispositionRuleRouter.delete(
   authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request<{ id: string }>, res: Response): Promise<void> => {
     const identity = res.locals.user;
-    await dispositionRuleService.remove(parseRuleId(req.params.id), identity.role);
+    await dispositionRuleService.remove(req.params.id, identity.role);
     res.status(204).end();
   },
 );

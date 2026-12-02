@@ -1,4 +1,5 @@
 import { HttpError } from '../middlewares/http-error.js';
+import type { User } from '../models/user.js';
 import {
   findUserById,
   updateUserProfileFields,
@@ -79,12 +80,7 @@ export function validateUpdateProfileInput(input: unknown): ValidatedUpdateProfi
   return result;
 }
 
-export async function getUserProfile(userId: number): Promise<PublicUser> {
-  const user = await findUserById(userId);
-  if (!user) {
-    throw new HttpError(401, 'Usuário não encontrado.');
-  }
-
+export function getUserProfile(user: User): PublicUser {
   return {
     id: user.id,
     name: user.name,
@@ -115,5 +111,7 @@ export async function updateUserProfile(userId: number, input: unknown): Promise
     throw new HttpError(401, 'Usuário não encontrado ou inativo.');
   }
 
-  return getUserProfile(userId);
+  const user = await findUserById(userId);
+  if (!user) throw new HttpError(401, 'Usuário não encontrado.');
+  return getUserProfile(user);
 }

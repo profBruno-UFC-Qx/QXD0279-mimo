@@ -1,26 +1,19 @@
 import type { Request, Response, NextFunction } from 'express';
-import { HttpError } from './http-error.js';
-import type { UserRole } from '../models/enums.js';
-import { findUserById } from '../repository/user.repository.js';
+import { UserRole } from '../models/enums.js';
+import { requireUserRole } from '../services/auth.service.js';
 
-export function authorize(...roles: UserRole[]) {
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const auth = res.locals.auth as { userId: number } | undefined;
-    if (!auth || typeof auth.userId !== 'number' || !Number.isSafeInteger(auth.userId) || auth.userId <= 0) {
-      throw new HttpError(401, 'Não autenticado.');
-    }
-
-    const user = await findUserById(auth.userId);
-    if (!user) {
-      throw new HttpError(401, 'Usuário não encontrado ou inativo.');
-    }
-
-    res.locals.user = user;
-
-    if (roles.length > 0 && !roles.includes(user.role)) {
-      throw new HttpError(403, 'Acesso negado.');
-    }
-
+function authorizeRoles(roles: UserRole[], forbiddenMessage?: string) {
+  return (_req: Request, res: Response, next: NextFunction): void => {
+    requireUserRole(res.locals.user, roles, forbiddenMessage);
     next();
   };
 }
+
+export function authorize(...roles: UserRole[]) {
+  return authorizeRoles(roles);
+}
+
+export const authorizeAdmin = authorizeRoles(
+  [UserRole.ADMIN, UserRole.SUPERADMIN],
+  'Acesso restrito a administradores.',
+);

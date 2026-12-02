@@ -1,4 +1,6 @@
 import { HttpError } from '../middlewares/http-error.js';
+import { UserRole } from '../models/enums.js';
+import type { User } from '../models/user.js';
 import { paginate, type Paginated } from '../shared/pagination.js';
 import {
   createHandoverRepo,
@@ -143,14 +145,14 @@ export async function listAdminHandovers(
   return paginate(handovers, total, { page, per_page: perPage });
 }
 
-export async function getHandoverDetails(rawId: unknown, requesterUserId: number): Promise<Handover> {
+export async function getHandoverDetails(rawId: unknown, requester: User): Promise<Handover> {
   const id = parsePositiveId(rawId, 'id');
   const handover = await findHandoverById(id);
   if (!handover) {
     throw new HttpError(404, 'Retirada não encontrada.');
   }
 
-  // Verificar se o solicitante é admin ou o próprio usuário retirante
-  // (Nota: requireAdmin no controller pode ser usado, mas se for usuário comum, permitir se withdrawnUserId === requesterUserId)
+  const isAdmin = requester.role === UserRole.ADMIN || requester.role === UserRole.SUPERADMIN;
+  if (!isAdmin && handover.withdrawnUserId !== requester.id) throw new HttpError(403, 'Acesso negado.');
   return handover;
 }
