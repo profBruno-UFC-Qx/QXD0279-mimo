@@ -57,7 +57,7 @@ const sectionTitle = computed(() => {
           :aria-label="isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro'"
           @click="toggleTheme"
         >
-          <v-icon :icon="isDark ? 'mdi-weather-sunny' : 'mdi-weather-night'" />
+          <v-icon :icon="isDark ? 'mdi-weather-sunny' : 'mdi-moon-waning-crescent'" />
         </v-btn>
         <NotificationMenu />
         <UserMenu />

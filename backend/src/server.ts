@@ -24,20 +24,20 @@ app.use(
 
 AppDataSource.initialize()
   .then(async () => {
-    console.log("Database connected");
+    console.log("Banco de dados conectado com sucesso.");
     try {
       await runDispositionEligibilityJob();
     } catch (err) {
-      console.error("Error running disposition eligibility job:", err);
+      console.error("Erro ao executar o job de elegibilidade:", err);
     }
   })
-  .catch((err) => console.error("Error connecting database:", err));
+  .catch((err) => console.error("Erro ao conectar ao banco de dados:", err));
 
 try {
   const swaggerDocument = JSON.parse(fs.readFileSync(new URL('../swagger-output.json', import.meta.url), 'utf-8'));
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 } catch (e) {
-  console.warn("Swagger output json not found or failed to load.");
+  console.warn("Documento Swagger não encontrado ou falha ao carregar.");
 }
 
 app.use('/api/v1', apiRouter);
