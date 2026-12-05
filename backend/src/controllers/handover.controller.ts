@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { authenticate } from '../middlewares/auth.js';
-import { authorize, authorizeAdmin } from '../middlewares/authorization.js';
+import { authorize } from '../middlewares/authorization.js';
 import {
   createHandover,
   listOwnHandovers,
@@ -27,7 +27,7 @@ handoverRouter.post(
   /* #swagger.responses[404] = { description: 'Item ou usuário não encontrado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[409] = { description: 'Item não disponível ou inelegível', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
-  authorizeAdmin,
+  authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request, res: Response) => {
     const handover = await createHandover(res.locals.user.id, req.body);
     const response: ApiResponse<Handover> = {
@@ -74,7 +74,7 @@ handoverRouter.get(
   /* #swagger.responses[401] = { description: 'Não autenticado', schema: { $ref: '#/definitions/ApiResponse' } } */
   /* #swagger.responses[403] = { description: 'Acesso restrito a administradores', schema: { $ref: '#/definitions/ApiResponse' } } */
   authenticate,
-  authorizeAdmin,
+  authorize(UserRole.ADMIN, UserRole.SUPERADMIN),
   async (req: Request, res: Response) => {
     const result = await listAdminHandovers(req.query as Record<string, unknown>);
     const response: ApiResponse<Paginated<Handover>> = {

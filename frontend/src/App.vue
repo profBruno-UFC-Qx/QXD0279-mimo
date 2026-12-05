@@ -6,7 +6,6 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 <template>
   <v-app>
     <router-view />
-
     <AppSnackbar />
     <ConfirmDialog />
   </v-app>
