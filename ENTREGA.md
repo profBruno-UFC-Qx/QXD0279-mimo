@@ -131,3 +131,4 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 | GET, DELETE | `/admins/:id` |
 | POST | `/jobs/disposition-eligibility` |
 | GET | `/health` |
+
