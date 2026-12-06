@@ -1,19 +1,33 @@
-# Frontend
+# AchaDex
 
-Aqui devem ficar os arquivos HTML, CSS e Javascript ou Typescript
+Guia básico para executar, popular (seed) e gerar o build do backend e do frontend.
 
-> [!IMPORTANT]
-> Separar os arquivos em pastas é uma boa prática. 
+## Backend
 
- ``` 
-├── index.html
-├── css
-│   ├── dialog.css
-│   └── layout.css
-├── js
-│   ├── pagina1.js
-│   └── pagina2.js
-└── paginas
-    ├── pagina1.html
-    └── pagina2.html
- ```
+```bash
+cd backend
+npm install
+
+# Popular o banco de dados (seed)
+npm run seed
+
+# Iniciar em desenvolvimento (http://localhost:3000)
+npm run dev
+
+# Build
+npm run build
+```
+
+## Frontend
+
+```bash
+cd frontend
+npm install
+
+# Iniciar em desenvolvimento (http://localhost:5173)
+npm run dev
+
+# Verificação de tipos e build de produção
+npm run type-check
+npm run build
+```
